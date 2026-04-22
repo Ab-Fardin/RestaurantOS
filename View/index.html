@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RestaurantOS - Menu</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet" />
+  <style>
+    .menu-section { scroll-behavior: smooth; }
+    .item-card { transition: transform 0.2s, box-shadow 0.2s; }
+    .item-card:hover { transform: translateY(-4px); box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
+    .item-card button { pointer-events: auto; cursor: pointer; }
+    .badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+    .badge-veg { background-color: #d4edda; color: #155724; }
+    .badge-spicy { background-color: #f8d7da; color: #721c24; }
+    .badge-popular { background-color: #ffeaa7; color: #d63031; }
+    .badge-new { background-color: #a29bfe; color: white; }
+    #item-modal { pointer-events: auto !important; }
+    #item-modal > div { pointer-events: auto !important; }
+    #item-modal button { pointer-events: auto !important; cursor: pointer; }
+  </style>
+</head>
+<body class="bg-gray-50">
+  <div class="w-full">
+    <!-- Header -->
+    <div class="sticky top-0 z-50 bg-white shadow-md">
+      <div class="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
+        <div>
+          <h1 class="text-2xl font-bold text-orange-600">RestaurantOS</h1>
+          <p class="text-sm text-gray-600">Restaurant</p>
+        </div>
+        <button onclick="window.location.href='/cart.html'" class="relative p-3 bg-orange-500 text-white rounded-full hover:bg-orange-600 shadow-lg">
+          <span class="text-2xl">🛒</span>
+          <span id="cart-count" class="absolute top-0 right-0 bg-red-600 text-white text-xs rounded-full w-6 h-6 flex items-center justify-center">0</span>
+        </button>
+      </div>
+      
+      <!-- Section Navigation -->
+      <div class="border-t border-gray-200">
+        <div class="max-w-6xl mx-auto flex gap-4 px-4 overflow-x-auto">
+          <button onclick="scrollToSection('section1')" class="flex-shrink-0 py-3 px-4 border-b-2 border-transparent hover:border-orange-500 font-semibold text-gray-700 hover:text-orange-600">
+            📍 Starters, Mains, Dessert
+          </button>
+          <button onclick="scrollToSection('section2')" class="flex-shrink-0 py-3 px-4 border-b-2 border-transparent hover:border-orange-500 font-semibold text-gray-700 hover:text-orange-600">
+            ☕ Beverages, Coffee
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Menu Content -->
+    <div class="max-w-6xl mx-auto px-4 py-8">
+      <!-- Section 1: Starters, Mains, Dessert -->
+      <div id="section1" class="menu-section mb-12">
+        <h2 class="text-3xl font-bold text-gray-800 mb-8 pb-4 border-b-2 border-orange-500">
+          📍 Starters, Mains, Dessert
+        </h2>
+        <div id="section1-content" class="space-y-8">
+          <!-- Content loaded by JavaScript -->
+        </div>
+      </div>
+
+      <!-- Section 2: Beverages, Coffee -->
+      <div id="section2" class="menu-section mb-12">
+        <h2 class="text-3xl font-bold text-gray-800 mb-8 pb-4 border-b-2 border-blue-500">
+          ☕ Beverages, Coffee
+        </h2>
+        <div id="section2-content" class="space-y-8">
+          <!-- Content loaded by JavaScript -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal for Item Details & Quantity -->
+  <div id="item-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div style="background-color: white; border-radius: 8px; max-width: 28rem; width: 100%; margin: 0 16px; padding: 24px;">
+      <h3 id="modal-item-name" style="font-size: 24px; font-weight: bold; margin-bottom: 16px; color: #1f2937;"></h3>
+      <p id="modal-item-description" style="color: #4b5563; margin-bottom: 16px; font-size: 14px;"></p>
+      
+      <!-- Size/Price Selection -->
+      <div id="size-selection" style="margin-bottom: 24px;">
+        <!-- Dynamically populated -->
+      </div>
+
+      <!-- Quantity -->
+      <div style="margin-bottom: 24px;">
+        <label style="display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #1f2937;">Quantity</label>
+        <div style="display: flex; align-items: center; gap: 16px;">
+          <button onclick="decreaseQuantity()" style="background-color: #d1d5db; padding: 8px 12px; border-radius: 4px; cursor: pointer; border: none; font-weight: bold; font-size: 14px;">−</button>
+          <input type="number" id="modal-quantity" value="1" min="1" style="border: 1px solid #d1d5db; border-radius: 4px; padding: 8px 12px; width: 64px; text-align: center; font-size: 14px;">
+          <button onclick="increaseQuantity()" style="background-color: #d1d5db; padding: 8px 12px; border-radius: 4px; cursor: pointer; border: none; font-weight: bold; font-size: 14px;">+</button>
+        </div>
+      </div>
+
+      <!-- Special Notes -->
+      <div style="margin-bottom: 24px;">
+        <label style="display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #1f2937;">Special Notes (allergies, preferences)</label>
+        <textarea id="modal-notes" style="width: 100%; border: 1px solid #d1d5db; border-radius: 4px; padding: 8px 12px; font-size: 14px; font-family: inherit;" rows="3" placeholder="e.g., No salt, Extra spicy, Gluten-free..."></textarea>
+      </div>
+
+      <!-- Price Display -->
+      <div style="font-size: 24px; font-weight: bold; color: #f97316; margin-bottom: 24px;">
+        <span id="modal-price">৳0</span>
+      </div>
+
+      <!-- Buttons -->
+      <div style="display: flex; gap: 8px;">
+        <button onclick="closeModal()" style="flex: 1; background-color: #d1d5db; color: #1f2937; padding: 12px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; pointer-events: auto; border: none; font-size: 14px;">
+          Cancel
+        </button>
+        <button onclick="addToCart()" style="flex: 1; background-color: #f97316; color: white; padding: 12px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; pointer-events: auto; border: none; font-size: 14px;">
+          Add to Cart
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="/public/js/menu.js"></script>
+  <script>
+    let currentCart = JSON.parse(localStorage.getItem('cart')) || [];
+    let selectedItem = null;
+    let selectedSize = null;
+    let selectedPrice = 0;
+
+    // Initialize menu on page load
+    document.addEventListener('DOMContentLoaded', function() {
+      renderMenu();
+      updateCartCount();
+    });
+
+    function renderMenu() {
+      // Render Section 1
+      const section1Content = document.getElementById('section1-content');
+      section1Content.innerHTML = menuData.section1.categories
+        .map(category => renderCategory(category))
+        .join('');
+
+      // Render Section 2
+      const section2Content = document.getElementById('section2-content');
+      section2Content.innerHTML = menuData.section2.categories
+        .map(category => renderCategory(category))
+        .join('');
+    }
+
+    function renderCategory(category) {
+      return `
+        <div class="mb-8">
+          <h3 class="text-xl font-bold text-gray-700 mb-4 pb-2 border-b-2 border-gray-300">
+            ${category.category}
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${category.items.map(item => renderItem(item)).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderItem(item) {
+      const priceDisplay = item.sizes 
+        ? `৳${Math.min(...item.sizes.map(s => s.price))}`
+        : `৳${item.price}`;
+
+      const badgesHtml = (item.tags || [])
+        .map(tag => {
+          let badgeClass = 'badge ';
+          if (tag.toLowerCase() === 'veg') badgeClass += 'badge-veg';
+          else if (tag.toLowerCase() === 'spicy') badgeClass += 'badge-spicy';
+          else if (tag.toLowerCase() === 'popular') badgeClass += 'badge-popular';
+          else if (tag.toLowerCase() === 'new') badgeClass += 'badge-new';
+          return `<span class="${badgeClass}">${tag}</span>`;
+        })
+        .join(' ');
+
+      return `
+        <div class="item-card bg-white rounded-lg p-4 cursor-pointer" onclick="openModal(this)">
+          <div class="mb-2 flex gap-1 flex-wrap">
+            ${badgesHtml}
+          </div>
+          <h4 class="text-lg font-semibold text-gray-800 mb-1">${item.name}</h4>
+          <p class="text-sm text-gray-600 mb-3 line-clamp-2">${item.description}</p>
+          <div class="flex justify-between items-center">
+            <span class="text-xl font-bold text-orange-600">${priceDisplay}</span>
+            <button onclick="openModal(event.currentTarget.closest('.item-card')); event.stopPropagation();" class="bg-orange-500 text-white px-4 py-2 rounded hover:bg-orange-600 active:bg-orange-700 font-semibold transition" style="cursor: pointer; pointer-events: auto;">
+              ADD
+            </button>
+          </div>
+          <input type="hidden" class="item-data" value='${JSON.stringify(item)}'>
+        </div>
+      `;
+    }
+
+    function openModal(element) {
+      const itemData = JSON.parse(element.querySelector('.item-data').value);
+      selectedItem = itemData;
+      selectedPrice = itemData.price;
+      selectedSize = null;
+
+      document.getElementById('modal-item-name').textContent = itemData.name;
+      document.getElementById('modal-item-description').textContent = itemData.description;
+      document.getElementById('modal-quantity').value = 1;
+      document.getElementById('modal-notes').value = '';
+
+      // Render size selection if available
+      let sizeHtml = '';
+      if (itemData.sizes) {
+        selectedSize = itemData.sizes[0];
+        selectedPrice = selectedSize.price;
+        sizeHtml = `
+          <label class="block text-sm font-semibold mb-2">Size</label>
+          <select id="size-select" onchange="updateSize()" class="w-full border rounded px-3 py-2">
+            ${itemData.sizes.map((s, i) => `
+              <option value="${i}">
+                ${s.size} - ৳${s.price}
+              </option>
+            `).join('')}
+          </select>
+        `;
+      }
+      document.getElementById('size-selection').innerHTML = sizeHtml;
+
+      updateModalPrice();
+      document.getElementById('item-modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('item-modal').classList.add('hidden');
+      selectedItem = null;
+      selectedSize = null;
+    }
+
+    function updateSize() {
+      const select = document.getElementById('size-select');
+      selectedSize = selectedItem.sizes[select.value];
+      selectedPrice = selectedSize.price;
+      updateModalPrice();
+    }
+
+    function updateModalPrice() {
+      const qty = parseInt(document.getElementById('modal-quantity').value);
+      document.getElementById('modal-price').textContent = `৳${(selectedPrice * qty).toFixed(0)}`;
+    }
+
+    function decreaseQuantity() {
+      const input = document.getElementById('modal-quantity');
+      if (input.value > 1) input.value--;
+      updateModalPrice();
+    }
+
+    function increaseQuantity() {
+      const input = document.getElementById('modal-quantity');
+      input.value = parseInt(input.value) + 1;
+      updateModalPrice();
+    }
+
+    function addToCart() {
+      const quantity = parseInt(document.getElementById('modal-quantity').value);
+      const notes = document.getElementById('modal-notes').value;
+
+      if (!selectedItem) return;
+
+      const cartItem = {
+        id: Date.now(),
+        name: selectedItem.name,
+        quantity: quantity,
+        price: selectedPrice,
+        size: selectedSize ? selectedSize.size : null,
+        notes: notes,
+        subtotal: selectedPrice * quantity
+      };
+
+      currentCart.push(cartItem);
+      localStorage.setItem('cart', JSON.stringify(currentCart));
+
+      updateCartCount();
+      closeModal();
+
+      // Show confirmation
+      alert(`✓ ${selectedItem.name} added to cart`);
+    }
+
+    function updateCartCount() {
+      const count = currentCart.length;
+      document.getElementById('cart-count').textContent = count;
+    }
+
+    function scrollToSection(section) {
+      document.getElementById(section).scrollIntoView({ behavior: 'smooth' });
+    }
+  </script>
+</body>
+</html>

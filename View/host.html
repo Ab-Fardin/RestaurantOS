@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RestaurantOS - Host Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+  <style>
+    .order-card {
+      transition: all 0.3s ease;
+      border-left: 4px solid #9ca3af;
+    }
+    .order-card.placed { border-left-color: #6366f1; }
+    .order-card.in_progress { border-left-color: #f97316; }
+    .order-card.ready { border-left-color: #3b82f6; }
+    .order-card.completed { border-left-color: #10b981; }
+    .order-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+    }
+    .status-pill {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+    .status-pill.placed { background-color: #e0e7ff; color: #4f46e5; }
+    .status-pill.in_progress { background-color: #fed7aa; color: #92400e; }
+    .status-pill.ready { background-color: #dbeafe; color: #0c2340; }
+    .status-pill.completed { background-color: #dcfce7; color: #166534; }
+    .order-type-badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: bold;
+    }
+    .order-type-badge.dine_in { background-color: #f0fdf4; color: #166534; }
+    .order-type-badge.parcel { background-color: #fef3c7; color: #b45309; }
+    .order-type-badge.phone { background-color: #ede9fe; color: #5b21b6; }
+    .payment-badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: bold;
+      background-color: #f3f4f6;
+      color: #374151;
+    }
+    .payment-badge:contains("cash"), .payment-badge.cash { background-color: #d1fae5; color: #065f46; }
+    .payment-badge:contains("card"), .payment-badge.card { background-color: #dbeafe; color: #0c4a6e; }
+    .payment-badge:contains("bkash"), .payment-badge.bkash { background-color: #fce7f3; color: #831843; }
+    .payment-badge:contains("nagad"), .payment-badge.nagad { background-color: #e9d5ff; color: #581c87; }
+    .tab-active {
+      border-bottom: 3px solid #f97316;
+      color: #f97316;
+    }
+    .tab-inactive {
+      border-bottom: 3px solid transparent;
+      color: #6b7280;
+    }
+    .modal { display: none; }
+    .modal.active { display: block; }
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: none;
+      z-index: 40;
+    }
+    .modal-backdrop.active { display: block; }
+    #discount-modal-backdrop.active { z-index: 59; }
+    #discount-modal.active { z-index: 60; }
+    #cancel-modal-backdrop.active { z-index: 59; }
+    #cancel-modal.active { z-index: 60; }
+    #order-modal-backdrop.active { z-index: 49; }
+    #order-modal.active { z-index: 50; }
+    .quick-action-btn {
+      padding: 8px 12px;
+      font-size: 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      border: none;
+      font-weight: bold;
+      transition: all 0.2s;
+    }
+    .btn-status { background-color: #dbeafe; color: #0c2340; }
+    .btn-status:hover { background-color: #bfdbfe; }
+    .btn-discount { background-color: #fcd34d; color: #78350f; }
+    .btn-discount:hover { background-color: #fbbf24; }
+    .btn-cancel { background-color: #fee2e2; color: #b91c1c; }
+    .btn-cancel:hover { background-color: #fecaca; }
+  </style>
+</head>
+<body class="bg-gray-100">
+  <!-- Header -->
+  <div class="bg-gradient-to-r from-orange-600 to-red-600 text-white shadow-lg sticky top-0 z-10">
+    <div class="max-w-7xl mx-auto px-4 py-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-2xl font-bold text-black">🍽️ RestaurantOS</h1>
+          <p class="text-sm opacity-90 text-black">Host Dashboard</p>
+        </div>
+        <div class="text-right">
+          <p id="current-time" class="text-sm opacity-90 text-black"></p>
+          <p id="current-date" class="font-semibold text-black"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-7xl mx-auto px-4 py-6">
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+      <div class="bg-white rounded-lg shadow p-6">
+        <p class="text-gray-600 text-sm mb-2">📋 New Orders</p>
+        <p id="stat-new-orders" class="text-3xl font-bold text-indigo-600">0</p>
+      </div>
+      <div class="bg-white rounded-lg shadow p-6">
+        <p class="text-gray-600 text-sm mb-2">🍳 In Kitchen</p>
+        <p id="stat-in-progress" class="text-3xl font-bold text-orange-600">0</p>
+      </div>
+      <div class="bg-white rounded-lg shadow p-6">
+        <p class="text-gray-600 text-sm mb-2">✅ Ready</p>
+        <p id="stat-ready" class="text-3xl font-bold text-blue-600">0</p>
+      </div>
+      <div class="bg-white rounded-lg shadow p-6">
+        <p class="text-gray-600 text-sm mb-2">💰 Today Revenue</p>
+        <p id="stat-revenue" class="text-3xl font-bold text-green-600">৳0</p>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="flex gap-0 border-b-2 border-gray-300 mb-6 bg-white rounded-t-lg px-4 overflow-x-auto">
+      <button onclick="switchTab('active')" class="tab-active px-4 py-3 font-semibold">Active Orders</button>
+      <button onclick="switchTab('history')" class="tab-inactive px-4 py-3 font-semibold">History</button>
+      <button onclick="switchTab('reports')" class="tab-inactive px-4 py-3 font-semibold">Reports</button>
+      <button onclick="switchTab('new-order')" class="tab-inactive px-4 py-3 font-semibold">+ New Order</button>
+      <button onclick="switchTab('wifi')" class="tab-inactive px-4 py-3 font-semibold">📱 WiFi Orders</button>
+    </div>
+
+    <!-- Debug Panel -->
+    <div class="bg-blue-50 border-l-4 border-blue-400 p-3 mb-4 rounded text-sm">
+      <div class="flex justify-between items-center">
+        <div>
+          <span id="debug-status" class="font-semibold text-blue-600">🔄 Loading...</span>
+          <span id="debug-count" class="ml-4 text-gray-700">Orders: -</span>
+          <span id="debug-time" class="ml-4 text-gray-600">Last update: -</span>
+        </div>
+        <button onclick="loadOrders()" class="bg-blue-600 text-white px-3 py-1 rounded text-xs font-bold hover:bg-blue-700">
+          🔄 Refresh Now
+        </button>
+      </div>
+    </div>
+
+    <!-- Active Orders Tab -->
+    <div id="tab-active" class="tab-content">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- New Orders (Placed) -->
+        <div>
+          <h3 class="font-bold text-lg mb-3 text-indigo-600">📋 NEW ORDERS</h3>
+          <div id="orders-placed" class="space-y-3">
+            <!-- Orders loaded here -->
+          </div>
+        </div>
+
+        <!-- In Progress -->
+        <div>
+          <h3 class="font-bold text-lg mb-3 text-orange-600">🍳 IN KITCHEN</h3>
+          <div id="orders-in-progress" class="space-y-3">
+            <!-- Orders loaded here -->
+          </div>
+        </div>
+
+        <!-- Ready -->
+        <div>
+          <h3 class="font-bold text-lg mb-3 text-blue-600">✅ READY</h3>
+          <div id="orders-ready" class="space-y-3">
+            <!-- Orders loaded here -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- History Tab -->
+    <div id="tab-history" class="tab-content hidden">
+      <div class="bg-white rounded-lg shadow overflow-hidden">
+        <table class="w-full">
+          <thead class="bg-gray-100 border-b">
+            <tr>
+              <th class="px-6 py-3 text-left text-sm font-bold text-gray-700">Order #</th>
+              <th class="px-6 py-3 text-left text-sm font-bold text-gray-700">Type</th>
+              <th class="px-6 py-3 text-left text-sm font-bold text-gray-700">Items</th>
+              <th class="px-6 py-3 text-left text-sm font-bold text-gray-700">Payment</th>
+              <th class="px-6 py-3 text-left text-sm font-bold text-gray-700">Amount</th>
+              <th class="px-6 py-3 text-left text-sm font-bold text-gray-700">Status</th>
+              <th class="px-6 py-3 text-left text-sm font-bold text-gray-700">Time</th>
+            </tr>
+          </thead>
+          <tbody id="history-table-body" class="divide-y">
+            <!-- Orders loaded here -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Reports Tab -->
+    <div id="tab-reports" class="tab-content hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <!-- Daily Report -->
+        <div class="bg-white rounded-lg shadow p-6">
+          <h3 class="text-lg font-bold mb-4 pb-3 border-b">📊 Today's Sales</h3>
+          <div class="space-y-3 text-sm">
+            <div class="flex justify-between">
+              <span class="text-gray-600">Total Orders</span>
+              <span id="report-total-orders" class="font-semibold">0</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-600">Total Revenue</span>
+              <span id="report-total-revenue" class="font-semibold">৳0</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-600">Dine-In Orders</span>
+              <span id="report-dine-in" class="font-semibold">0</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-600">Takeaway Orders</span>
+              <span id="report-parcel" class="font-semibold">0</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-600">Phone Orders</span>
+              <span id="report-phone" class="font-semibold">0</span>
+            </div>
+            <div class="pt-3 border-t">
+              <div class="flex justify-between font-bold">
+                <span>Cash Received</span>
+                <span id="report-cash" class="text-green-600">৳0</span>
+              </div>
+              <div class="flex justify-between font-bold">
+                <span>Card Payments</span>
+                <span id="report-card" class="text-blue-600">৳0</span>
+              </div>
+              <div class="flex justify-between font-bold">
+                <span>E-Cash Received</span>
+                <span id="report-ecash" class="text-purple-600">৳0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Average Order Value -->
+        <div class="bg-white rounded-lg shadow p-6">
+          <h3 class="text-lg font-bold mb-4 pb-3 border-b">📈 Order Metrics</h3>
+          <div class="space-y-3 text-sm">
+            <div class="flex justify-between">
+              <span class="text-gray-600">Avg Order Value</span>
+              <span id="report-avg-value" class="font-semibold">৳0</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-600">Total Discounts</span>
+              <span id="report-discounts" class="font-semibold text-orange-600">৳0</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-600">Tax Collected</span>
+              <span id="report-tax" class="font-semibold">৳0</span>
+            </div>
+            <div class="pt-3">
+              <p class="text-gray-600 mb-2">Most Ordered:</p>
+              <p id="report-top-item" class="text-sm italic">-</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Delivery Service Metrics -->
+        <div class="bg-white rounded-lg shadow p-6">
+          <h3 class="text-lg font-bold mb-4 pb-3 border-b">🚚 Delivery Service Sales</h3>
+          <div class="space-y-3 text-sm">
+            <div class="pt-2 border-b pb-2">
+              <div class="flex justify-between mb-2">
+                <span class="text-gray-600 font-semibold">🍔 Foodpanda</span>
+              </div>
+              <div class="flex justify-between pl-2">
+                <span class="text-gray-600">Orders:</span>
+                <span id="report-foodpanda-orders" class="font-semibold">0</span>
+              </div>
+              <div class="flex justify-between pl-2">
+                <span class="text-gray-600">Revenue:</span>
+                <span id="report-foodpanda-revenue" class="font-semibold text-orange-600">৳0</span>
+              </div>
+            </div>
+
+            <div class="pt-2 border-b pb-2">
+              <div class="flex justify-between mb-2">
+                <span class="text-gray-600 font-semibold">🍕 Foodi</span>
+              </div>
+              <div class="flex justify-between pl-2">
+                <span class="text-gray-600">Orders:</span>
+                <span id="report-foodi-orders" class="font-semibold">0</span>
+              </div>
+              <div class="flex justify-between pl-2">
+                <span class="text-gray-600">Revenue:</span>
+                <span id="report-foodi-revenue" class="font-semibold text-orange-600">৳0</span>
+              </div>
+            </div>
+
+            <div class="pt-2">
+              <div class="flex justify-between mb-2">
+                <span class="text-gray-600 font-semibold">🚶 Walk-in Customers</span>
+              </div>
+              <div class="flex justify-between pl-2">
+                <span class="text-gray-600">Orders:</span>
+                <span id="report-walkin-orders" class="font-semibold">0</span>
+              </div>
+              <div class="flex justify-between pl-2">
+                <span class="text-gray-600">Revenue:</span>
+                <span id="report-walkin-revenue" class="font-semibold text-orange-600">৳0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Monthly Revenue Chart -->
+      <div class="bg-white rounded-lg shadow p-6 mb-6">
+        <h3 class="text-lg font-bold mb-4 pb-3 border-b">📅 Monthly Revenue Tracker</h3>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+          <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded p-4">
+            <p class="text-sm text-gray-600">Month</p>
+            <p id="monthly-month" class="text-xl font-bold text-blue-600">-</p>
+          </div>
+          <div class="bg-gradient-to-br from-green-50 to-green-100 rounded p-4">
+            <p class="text-sm text-gray-600">Month Total Revenue</p>
+            <p id="monthly-revenue" class="text-xl font-bold text-green-600">৳0</p>
+          </div>
+          <div class="bg-gradient-to-br from-purple-50 to-purple-100 rounded p-4">
+            <p class="text-sm text-gray-600">Month Total Orders</p>
+            <p id="monthly-orders" class="text-xl font-bold text-purple-600">0</p>
+          </div>
+        </div>
+        <div class="relative" style="height: 350px;">
+          <canvas id="monthlyRevenueChart"></canvas>
+        </div>
+      </div>
+
+      <!-- CSV Download Section -->
+      <div class="bg-white rounded-lg shadow p-6">
+        <h3 class="text-lg font-bold mb-4 pb-3 border-b">📥 Export Daily History</h3>
+        <div class="space-y-3">
+          <div class="flex gap-2">
+            <input type="date" id="csv-date-input" class="px-4 py-2 border rounded-lg" />
+            <button onclick="downloadCSV()" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold">
+              📊 Download CSV
+            </button>
+            <button onclick="generateTodayCSV()" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold">
+              🗓️ Export Today
+            </button>
+          </div>
+          <div id="csv-files-list" class="mt-4">
+            <p class="text-sm text-gray-600">Loading available files...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- New Order Tab -->
+    <div id="tab-new-order" class="tab-content hidden">
+      <div class="bg-white rounded-lg shadow p-6 max-w-2xl">
+        <h3 class="text-lg font-bold mb-6 pb-3 border-b">📝 Add Phone Order</h3>
+        
+        <form id="new-order-form" class="space-y-4">
+          <div>
+            <label class="block text-sm font-bold mb-2">Order Type</label>
+            <select id="form-order-type" class="w-full px-3 py-2 border rounded-lg" required onchange="updateOrderTypeFields()">
+              <option value="phone">📱 Phone Order</option>
+              <option value="parcel">📦 Takeaway</option>
+              <option value="dine_in">🍽️ Dine-In</option>
+            </select>
+          </div>
+
+          <div id="form-table-field" class="hidden">
+            <label class="block text-sm font-bold mb-2">Table Number</label>
+            <input type="number" id="form-table-number" placeholder="Enter table number" class="w-full px-3 py-2 border rounded-lg" min="1" />
+          </div>
+
+          <div id="form-takeaway-source-field" class="hidden">
+            <label class="block text-sm font-bold mb-2">Takeaway Source</label>
+            <select id="form-takeaway-source" class="w-full px-3 py-2 border rounded-lg">
+              <option value="walk_in">🚶 Walk-in Customer</option>
+              <option value="foodpanda">🍔 Foodpanda</option>
+              <option value="foodi">🍕 Foodi</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-sm font-bold mb-2">Customer Name</label>
+            <input type="text" id="form-customer-name" placeholder="Enter customer name" class="w-full px-3 py-2 border rounded-lg" required />
+          </div>
+
+          <div>
+            <label class="block text-sm font-bold mb-2">Phone Number</label>
+            <input type="tel" id="form-phone" placeholder="Enter phone number" class="w-full px-3 py-2 border rounded-lg" required />
+          </div>
+
+          <div>
+            <label class="block text-sm font-bold mb-2">Payment Method</label>
+            <select id="form-payment-method" class="w-full px-3 py-2 border rounded-lg" required>
+              <option value="">Select payment method...</option>
+              <option value="cash">💵 Cash</option>
+              <option value="card">💳 Card</option>
+              <option value="bkash">📱 bKash</option>
+              <option value="nagad">📱 Nagad</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-sm font-bold mb-2">Select Items</label>
+            <select id="form-item-select" class="w-full px-3 py-2 border rounded-lg mb-2">
+              <option value="">Choose an item...</option>
+            </select>
+            <button type="button" onclick="addItemToForm()" class="px-4 py-2 bg-blue-500 text-white rounded-lg">+ Add Item</button>
+          </div>
+
+          <div id="form-items-list" class="bg-gray-50 rounded-lg p-3 space-y-2 max-h-64 overflow-y-auto">
+            <!-- Items added here -->
+          </div>
+
+          <div>
+            <label class="block text-sm font-bold mb-2">Special Instructions</label>
+            <textarea id="form-notes" placeholder="Enter any special instructions" class="w-full px-3 py-2 border rounded-lg" rows="3"></textarea>
+          </div>
+
+          <div class="flex gap-3">
+            <button type="submit" class="flex-1 px-4 py-3 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700">
+              Create Order
+            </button>
+            <button type="reset" class="flex-1 px-4 py-3 bg-gray-400 text-white font-bold rounded-lg hover:bg-gray-500">
+              Clear
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- WiFi Ordering Tab -->
+    <div id="tab-wifi" class="tab-content hidden">
+      <div class="bg-white rounded-lg shadow p-6 max-w-2xl mx-auto">
+        <h3 class="text-lg font-bold mb-6 pb-3 border-b">📱 Customer WiFi Ordering</h3>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- QR Code Display -->
+          <div class="text-center">
+            <h4 class="font-bold text-gray-800 mb-3">QR Code for Customers</h4>
+            <div id="dashboard-qr" class="bg-gray-50 rounded-lg p-4 flex items-center justify-center" style="min-height: 250px;">
+              <p class="text-gray-500 italic">Loading QR Code...</p>
+            </div>
+            <p class="text-xs text-gray-600 mt-3">Customers can scan this with their phone</p>
+            <button onclick="printQRCode()" class="mt-3 px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 text-sm font-bold">
+              🖨️ Print QR Code
+            </button>
+          </div>
+
+          <!-- Instructions -->
+          <div>
+            <h4 class="font-bold text-gray-800 mb-3">📖 Instructions</h4>
+            
+            <div class="bg-blue-50 border-l-4 border-blue-500 p-4 rounded mb-4">
+              <p class="text-sm font-bold text-blue-900 mb-2">For Customers:</p>
+              <ol class="text-sm text-blue-800 space-y-2 ml-4 list-decimal">
+                <li>Connect to WiFi: <span id="wifi-network-name" class="font-bold">Restaurant WiFi</span></li>
+                <li>Scan the QR code</li>
+                <li>Browse menu and order</li>
+                <li>Food will be ready when notified</li>
+              </ol>
+            </div>
+
+            <div class="bg-green-50 border-l-4 border-green-500 p-4 rounded mb-4">
+              <p class="text-sm font-bold text-green-900 mb-2">Access URLs:</p>
+              <div class="text-xs text-green-800 space-y-1">
+                <div><code id="url1" class="bg-white px-2 py-1 rounded">Loading...</code></div>
+                <div><code id="url2" class="bg-white px-2 py-1 rounded">Loading...</code></div>
+                <div><code id="url3" class="bg-white px-2 py-1 rounded">Loading...</code></div>
+              </div>
+            </div>
+
+            <div class="bg-amber-50 border-l-4 border-amber-500 p-4 rounded">
+              <p class="text-sm font-bold text-amber-900 mb-2">💡 Tips:</p>
+              <ul class="text-xs text-amber-800 space-y-1 list-disc ml-4">
+                <li>Display QR code at restaurant entrance</li>
+                <li>Show on tablet at host stand</li>
+                <li>Test on your phone before service</li>
+                <li>Orders appear in "Active Orders" instantly</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Show WiFi Access Page Button -->
+        <div class="mt-6 text-center">
+          <button onclick="showWiFiAccessPage()" class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 text-sm font-bold">
+            📱 Show Customer WiFi Screen
+          </button>
+          <p class="text-xs text-gray-600 mt-2">Opens full-screen WiFi access page to show customers</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Discount Modal -->
+  <div id="discount-modal-backdrop" class="modal-backdrop"></div>
+  <div id="discount-modal" class="modal fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white rounded-lg shadow-2xl z-50 w-96">
+    <div class="bg-gradient-to-r from-blue-500 to-cyan-500 text-white px-6 py-4 flex justify-between items-center">
+      <h3 class="text-xl font-bold">Apply Discount</h3>
+      <button onclick="closeDiscountModal()" class="text-3xl font-bold">×</button>
+    </div>
+    <div class="p-6">
+      <div class="mb-4">
+        <label class="block text-sm font-semibold text-gray-700 mb-2">Discount Type:</label>
+        <div class="flex gap-4">
+          <label class="flex items-center">
+            <input type="radio" name="discountType" value="percentage" checked onclick="updateDiscountDisplay()">
+            <span class="ml-2 text-sm">Percentage (%)</span>
+          </label>
+          <label class="flex items-center">
+            <input type="radio" name="discountType" value="fixed" onclick="updateDiscountDisplay()">
+            <span class="ml-2 text-sm">Fixed Amount (৳)</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <label class="block text-sm font-semibold text-gray-700 mb-2" id="discount-label">Discount Percentage (0-100):</label>
+        <input type="number" id="discount-input" placeholder="Enter amount" min="0" max="100" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" value="0">
+      </div>
+
+      <div class="mb-4">
+        <label class="block text-sm font-semibold text-gray-700 mb-2">Reason (Optional):</label>
+        <input type="text" id="discount-reason" placeholder="e.g., Senior citizen, VIP customer" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+
+      <div class="bg-gray-100 p-3 rounded-lg mb-4">
+        <p class="text-sm text-gray-600">Current Total: <span id="discount-current-total" class="font-bold text-orange-600">৳0</span></p>
+        <p class="text-sm text-gray-600">Discount: <span id="discount-display" class="font-bold text-red-600">-৳0</span></p>
+        <p class="text-sm font-bold text-gray-800">New Total: <span id="discount-new-total" class="text-orange-600">৳0</span></p>
+      </div>
+
+      <div class="flex gap-2">
+        <button onclick="applyDiscountConfirm()" class="flex-1 bg-green-500 text-white py-2 rounded-lg hover:bg-green-600 font-semibold">Apply</button>
+        <button onclick="closeDiscountModal()" class="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400 font-semibold">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cancel Order Confirmation Modal -->
+  <div id="cancel-modal-backdrop" class="modal-backdrop"></div>
+  <div id="cancel-modal" class="modal fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white rounded-lg shadow-2xl z-50 w-96">
+    <div class="bg-gradient-to-r from-red-500 to-pink-500 text-white px-6 py-4 flex justify-between items-center">
+      <h3 class="text-xl font-bold">Cancel Order</h3>
+      <button onclick="closeCancelModal()" class="text-3xl font-bold">×</button>
+    </div>
+    <div class="p-6">
+      <p class="text-gray-700 mb-4">Are you sure you want to cancel this order?</p>
+      <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
+        <p class="text-sm text-yellow-800">⚠️ This action cannot be undone.</p>
+      </div>
+      
+      <div class="mb-4">
+        <label class="block text-sm font-semibold text-gray-700 mb-2">Cancellation Reason (Optional):</label>
+        <textarea id="cancel-reason" placeholder="e.g., Customer request, out of stock item" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500"></textarea>
+      </div>
+
+      <div class="flex gap-2">
+        <button onclick="cancelOrderConfirm()" class="flex-1 bg-red-500 text-white py-2 rounded-lg hover:bg-red-600 font-semibold">Yes, Cancel Order</button>
+        <button onclick="closeCancelModal()" class="flex-1 bg-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-400 font-semibold">No, Keep Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Order Detail Modal -->
+  <div id="order-modal-backdrop" class="modal-backdrop"></div>
+  <div id="order-modal" class="modal fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white rounded-lg shadow-2xl z-50 w-96">
+    <div class="bg-gradient-to-r from-orange-500 to-red-500 text-white px-6 py-4 flex justify-between items-center">
+      <h3 class="text-xl font-bold" id="modal-order-number">Order #12345</h3>
+      <button onclick="closeOrderModal()" class="text-3xl font-bold">×</button>
+    </div>
+
+    <div class="p-6 max-h-96 overflow-y-auto">
+      <!-- Order Items -->
+      <div class="mb-4">
+        <h4 class="font-bold text-gray-800 mb-2">Items:</h4>
+        <div id="modal-items" class="space-y-1 text-sm">
+          <!-- Items loaded here -->
+        </div>
+      </div>
+
+      <!-- Order Info -->
+      <div class="mb-4 pb-4 border-b">
+        <p class="text-sm"><span class="text-gray-600">Type:</span> <span id="modal-type" class="font-semibold"></span></p>
+        <p class="text-sm"><span class="text-gray-600">Customer:</span> <span id="modal-customer" class="font-semibold"></span></p>
+        <p class="text-sm"><span class="text-gray-600">Phone:</span> <span id="modal-phone" class="font-semibold"></span></p>
+      </div>
+
+      <!-- Bill -->
+      <div class="mb-4 pb-4 border-b text-sm">
+        <div class="flex justify-between">
+          <span class="text-gray-600">Subtotal:</span>
+          <span id="modal-subtotal">₳0</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-gray-600">Tax:</span>
+          <span id="modal-tax">₳0</span>
+        </div>
+        <div class="flex justify-between font-bold text-lg text-orange-600">
+          <span>Total:</span>
+          <span id="modal-total">₳0</span>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="space-y-2">
+        <button onclick="updateOrderStatus()" class="w-full btn-status quick-action-btn">Update Status</button>
+        <button onclick="applyDiscount()" class="w-full btn-discount quick-action-btn">Apply Discount</button>
+        <button onclick="cancelOrder()" class="w-full btn-cancel quick-action-btn">Cancel Order</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/public/js/menu.js"></script>
+  <script>
+    let allOrders = [];
+    let allHistory = [];
+    let currentViewingOrder = null;
+    let refreshInterval = null;
+    let formItemsList = [];
+
+    document.addEventListener('DOMContentLoaded', function() {
+      console.log('DOMContentLoaded - Initializing host dashboard');
+      
+      // Initialize time/date display
+      updateDateTime();
+      setInterval(updateDateTime, 1000);
+
+      // Load initial data
+      console.log('Loading initial data...');
+      loadOrders();
+      loadOrderHistory();
+      loadDailyReport();
+      populateItemSelect();
+
+      // Set refresh interval - check for new orders every 1 second
+      refreshInterval = setInterval(() => {
+        loadOrders();
+        loadOrderHistory();
+        loadDailyReport();
+      }, 1000);
+
+      // Form handler
+      document.getElementById('new-order-form').addEventListener('submit', handleNewOrder);
+
+      // Modal backdrop close
+      document.getElementById('order-modal-backdrop').addEventListener('click', closeOrderModal);
+      document.getElementById('discount-modal-backdrop').addEventListener('click', closeDiscountModal);
+      document.getElementById('cancel-modal-backdrop').addEventListener('click', closeCancelModal);
+
+      // Discount input listener for real-time calculation
+      document.getElementById('discount-input').addEventListener('input', updateDiscountDisplay);
+      document.querySelectorAll('input[name="discountType"]').forEach(radio => {
+        radio.addEventListener('change', updateDiscountDisplay);
+      });
+
+      // Initialize WiFi QR code
+      initializeWiFiQR();
+    });
+
+    function updateDateTime() {
+      const now = new Date();
+      document.getElementById('current-time').textContent = now.toLocaleTimeString();
+      document.getElementById('current-date').textContent = now.toLocaleDateString('en-US', { 
+        weekday: 'short', month: 'short', day: 'numeric' 
+      });
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+
+      // Find the button for this tab
+      let activeButton = null;
+      if (event && event.target) {
+        // If called from an onclick event
+        activeButton = event.target;
+      } else {
+        // If called programmatically, find the button by its onclick attribute
+        activeButton = document.querySelector(`button[onclick*="switchTab('${tab}')"]`);
+      }
+
+      // Reset all buttons
+      document.querySelectorAll('[class*=tab-]').forEach(btn => {
+        btn.classList.remove('tab-active');
+        btn.classList.add('tab-inactive');
+      });
+
+      // Activate the correct button
+      if (activeButton) {
+        activeButton.classList.add('tab-active');
+        activeButton.classList.remove('tab-inactive');
+      }
+
+      // Load data for specific tabs
+      if (tab === 'reports') {
+        loadDailyReport();
+        loadMonthlyReport();
+        loadCSVFilesList();
+      } else if (tab === 'history') {
+        loadOrderHistory();
+      }
+    }
+
+    function loadOrders() {
+      console.log('loadOrders called at', new Date().toLocaleTimeString());
+      
+      // Update debug UI
+      document.getElementById('debug-status').textContent = '🔄 Loading...';
+      
+      fetch('/api/orders')
+        .then(res => {
+          if (!res.ok) throw new Error(`API returned ${res.status}`);
+          return res.json();
+        })
+        .then(data => {
+          if (!Array.isArray(data)) {
+            console.error('Orders data is not an array:', data);
+            document.getElementById('debug-status').innerHTML = '❌ Error: Invalid data format';
+            return;
+          }
+          allOrders = data;
+          console.log(`Loaded ${allOrders.length} orders at ${new Date().toLocaleTimeString()}:`, allOrders);
+          
+          // Update debug UI
+          document.getElementById('debug-status').innerHTML = '✅ Updated';
+          document.getElementById('debug-count').textContent = `Orders: ${allOrders.length}`;
+          document.getElementById('debug-time').textContent = `Last update: ${new Date().toLocaleTimeString()}`;
+          
+          renderOrders();
+          updateStats();
+        })
+        .catch(err => {
+          console.error('Error loading orders:', err);
+          document.getElementById('debug-status').innerHTML = `❌ Error: ${err.message}`;
+        });
+    }
+
+    function loadOrderHistory() {
+      console.log('loadOrderHistory called at', new Date().toLocaleTimeString());
+      
+      fetch('/api/orders/history/all')
+        .then(res => {
+          if (!res.ok) throw new Error(`API returned ${res.status}`);
+          return res.json();
+        })
+        .then(data => {
+          if (!Array.isArray(data)) {
+            console.error('History data is not an array:', data);
+            return;
+          }
+          allHistory = data;
+          console.log(`Loaded ${allHistory.length} completed/cancelled orders at ${new Date().toLocaleTimeString()}`);
+          
+          renderHistory();
+          updateStats();  // Update stats after loading history
+        })
+        .catch(err => {
+          console.error('Error loading order history:', err);
+        });
+    }
+
+    function renderHistory() {
+      if (!allHistory || allHistory.length === 0) {
+        document.getElementById('history-table-body').innerHTML = '<tr><td colspan="7" class="px-6 py-3 text-center text-gray-400">No completed orders</td></tr>';
+        return;
+      }
+
+      document.getElementById('history-table-body').innerHTML = allHistory.slice(0, 50).map(order => {
+        let items = Array.isArray(order.items) ? order.items : 
+                    (typeof order.items === 'string' ? JSON.parse(order.items) : []);
+        
+        // Get item names
+        const itemNames = items.map(item => item.name).join(', ') || 'N/A';
+        
+        // Parse and format the timestamp
+        let timeString = 'N/A';
+        if (order.created_at) {
+          try {
+            const date = new Date(order.created_at);
+            timeString = date.toLocaleTimeString();
+          } catch (e) {
+            console.error('Error parsing date:', order.created_at, e);
+            timeString = order.created_at;
+          }
+        }
+        
+        // Get payment method - fetch from payment records
+        const paymentMethod = order.payment_method || 'N/A';
+        const paymentClass = paymentMethod.toLowerCase() === 'n/a' ? '' : paymentMethod.toLowerCase();
+        
+        return `
+        <tr>
+          <td class="px-6 py-3 font-bold">${order.order_number}</td>
+          <td class="px-6 py-3"><span class="order-type-badge ${order.order_type}">${order.order_type.replace('_', '-')}</span></td>
+          <td class="px-6 py-3 text-sm max-w-xs truncate" title="${itemNames}">${itemNames}</td>
+          <td class="px-6 py-3 text-sm"><span class="payment-badge ${paymentClass}">${paymentMethod}</span></td>
+          <td class="px-6 py-3 font-bold">৳${(order.total_amount || 0).toFixed(0)}</td>
+          <td class="px-6 py-3"><span class="status-pill ${order.status}">${order.status}</span></td>
+          <td class="px-6 py-3 text-sm">${timeString}</td>
+        </tr>
+      `;
+      }).join('');
+    }
+
+    function renderOrders() {
+      const placed = allOrders.filter(o => o.status === 'placed');
+      const inProgress = allOrders.filter(o => o.status === 'in_progress');
+      const ready = allOrders.filter(o => o.status === 'ready');
+
+      console.log('Rendering active orders:', {
+        placed: placed.length,
+        inProgress: inProgress.length,
+        ready: ready.length
+      });
+
+      // Render active tabs
+      const placedHtml = placed.map(order => {
+        try {
+          return renderOrderCard(order);
+        } catch (e) {
+          console.error('Error rendering order:', order, e);
+          return '';
+        }
+      }).join('');
+
+      const inProgressHtml = inProgress.map(order => {
+        try {
+          return renderOrderCard(order);
+        } catch (e) {
+          console.error('Error rendering order:', order, e);
+          return '';
+        }
+      }).join('');
+
+      const readyHtml = ready.map(order => {
+        try {
+          return renderOrderCard(order);
+        } catch (e) {
+          console.error('Error rendering order:', order, e);
+          return '';
+        }
+      }).join('');
+
+      document.getElementById('orders-placed').innerHTML = placedHtml || '<p class="text-gray-400 text-center py-4">No new orders</p>';
+      document.getElementById('orders-in-progress').innerHTML = inProgressHtml || '<p class="text-gray-400 text-center py-4">No orders</p>';
+      document.getElementById('orders-ready').innerHTML = readyHtml || '<p class="text-gray-400 text-center py-4">No orders ready</p>';
+    }
+
+    function renderOrderCard(order) {
+      // Ensure items is an array
+      let items = Array.isArray(order.items) ? order.items : 
+                  (typeof order.items === 'string' ? JSON.parse(order.items) : []);
+      
+      const itemsLength = items.length || 0;
+      
+      return `
+        <div class="order-card ${order.status} bg-white rounded-lg shadow p-4 cursor-pointer" onclick="viewOrder(${order.id})">
+          <div class="flex justify-between items-start mb-2">
+            <div>
+              <p class="font-bold text-lg">${order.order_number}</p>
+              <p class="text-xs text-gray-600">${order.created_at ? new Date(order.created_at).toLocaleTimeString() : 'N/A'}</p>
+            </div>
+            <span class="status-pill ${order.status}">${order.status}</span>
+          </div>
+          <div class="mb-2">
+            <span class="order-type-badge ${order.order_type}">${order.order_type}</span>
+            ${order.order_type === 'dine_in' && order.table_number ? `<span class="text-xs text-gray-600 ml-2">Table ${order.table_number}</span>` : ''}
+          </div>
+          <p class="text-sm text-gray-700 mb-2">${itemsLength} item${itemsLength !== 1 ? 's' : ''} • ৳${(order.total_amount || 0).toFixed(0)}</p>
+          ${order.customer_name ? `<p class="text-xs text-gray-500">${order.customer_name}</p>` : ''}
+        </div>
+      `;
+    }
+
+    function viewOrder(orderId) {
+      const order = allOrders.find(o => o.id === orderId);
+      if (!order) return;
+
+      currentViewingOrder = order;
+
+      // Ensure items is an array
+      let items = Array.isArray(order.items) ? order.items : 
+                  (typeof order.items === 'string' ? JSON.parse(order.items) : []);
+
+      document.getElementById('modal-order-number').textContent = `Order ${order.order_number}`;
+      document.getElementById('modal-items').innerHTML = items.map(item => `
+        <div class="flex justify-between">
+          <span>${item.name}${item.size ? ` (${item.size})` : ''}</span>
+          <span class="font-semibold">x${item.quantity}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('modal-type').textContent = order.order_type === 'dine_in' ? `🍽️ Dine-In${order.table_number ? ` - Table ${order.table_number}` : ''}` : '📦 Takeaway';
+      document.getElementById('modal-customer').textContent = order.customer_name || 'N/A';
+      document.getElementById('modal-phone').textContent = order.phone_number || 'N/A';
+      document.getElementById('modal-subtotal').textContent = `৳${(order.subtotal || 0).toFixed(0)}`;
+      document.getElementById('modal-tax').textContent = `৳${(order.tax_amount || 0).toFixed(2)}`;
+      document.getElementById('modal-total').textContent = `৳${(order.total_amount || 0).toFixed(0)}`;
+
+      document.getElementById('order-modal-backdrop').classList.add('active');
+      document.getElementById('order-modal').classList.add('active');
+    }
+
+    function closeOrderModal() {
+      document.getElementById('order-modal-backdrop').classList.remove('active');
+      document.getElementById('order-modal').classList.remove('active');
+      currentViewingOrder = null;
+    }
+
+    function updateOrderStatus() {
+      if (!currentViewingOrder) return;
+
+      const statuses = ['placed', 'in_progress', 'ready', 'completed'];
+      const currentIndex = statuses.indexOf(currentViewingOrder.status);
+      const nextStatus = currentIndex < statuses.length - 1 ? statuses[currentIndex + 1] : currentViewingOrder.status;
+
+      fetch(`/api/orders/${currentViewingOrder.id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus })
+      })
+      .then(res => res.json())
+      .then(() => {
+        loadOrders();
+        closeOrderModal();
+      })
+      .catch(err => alert('Error: ' + err.message));
+    }
+
+    function applyDiscount() {
+      if (!currentViewingOrder) return;
+      
+      // Show discount modal
+      document.getElementById('discount-modal-backdrop').classList.add('active');
+      document.getElementById('discount-modal').classList.add('active');
+      
+      // Set current total in the modal
+      document.getElementById('discount-current-total').textContent = `৳${currentViewingOrder.total_amount.toFixed(0)}`;
+      
+      // Reset inputs
+      document.getElementById('discount-input').value = '0';
+      document.getElementById('discount-reason').value = '';
+      document.querySelector('input[name="discountType"][value="percentage"]').checked = true;
+      
+      updateDiscountDisplay();
+    }
+
+    function updateDiscountDisplay() {
+      const total = currentViewingOrder.total_amount;
+      const discountType = document.querySelector('input[name="discountType"]:checked').value;
+      const discountValue = parseFloat(document.getElementById('discount-input').value) || 0;
+      
+      let discountAmount = 0;
+      if (discountType === 'percentage') {
+        discountAmount = (total * discountValue) / 100;
+        document.getElementById('discount-label').textContent = 'Discount Percentage (0-100):';
+        document.getElementById('discount-display').textContent = `-৳${discountAmount.toFixed(0)} (${discountValue}%)`;
+      } else {
+        discountAmount = discountValue;
+        document.getElementById('discount-label').textContent = 'Discount Amount (৳):';
+        document.getElementById('discount-display').textContent = `-৳${discountAmount.toFixed(0)}`;
+      }
+      
+      const newTotal = Math.max(0, total - discountAmount);
+      document.getElementById('discount-new-total').textContent = `৳${newTotal.toFixed(0)}`;
+    }
+
+    function applyDiscountConfirm() {
+      if (!currentViewingOrder) return;
+      
+      const discountType = document.querySelector('input[name="discountType"]:checked').value;
+      const discountValue = parseFloat(document.getElementById('discount-input').value) || 0;
+      const discountReason = document.getElementById('discount-reason').value || 'Manual discount';
+      
+      if (discountValue < 0) {
+        alert('Please enter a valid discount amount');
+        return;
+      }
+      
+      fetch(`/api/orders/${currentViewingOrder.id}/discount`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          discount_percentage: discountType === 'percentage' ? discountValue : 0,
+          discount_amount: discountType === 'fixed' ? discountValue : 0,
+          discount_reason: discountReason
+        })
+      })
+      .then(res => res.json())
+      .then(() => {
+        closeDiscountModal();
+        loadOrders();
+        alert('✅ Discount applied successfully!');
+      })
+      .catch(err => {
+        alert('❌ Error applying discount: ' + err.message);
+      });
+    }
+
+    function closeDiscountModal() {
+      document.getElementById('discount-modal-backdrop').classList.remove('active');
+      document.getElementById('discount-modal').classList.remove('active');
+    }
+
+    function cancelOrder() {
+      if (!currentViewingOrder) return;
+      
+      // Show cancel confirmation modal
+      document.getElementById('cancel-modal-backdrop').classList.add('active');
+      document.getElementById('cancel-modal').classList.add('active');
+      
+      // Reset textarea
+      document.getElementById('cancel-reason').value = '';
+    }
+
+    function cancelOrderConfirm() {
+      if (!currentViewingOrder) return;
+      
+      const cancelReason = document.getElementById('cancel-reason').value || 'No reason provided';
+      
+      fetch(`/api/orders/${currentViewingOrder.id}/cancel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: cancelReason })
+      })
+      .then(res => res.json())
+      .then(() => {
+        closeCancelModal();
+        closeOrderModal();
+        loadOrders();
+        alert('✅ Order cancelled successfully!');
+      })
+      .catch(err => {
+        alert('❌ Error cancelling order: ' + err.message);
+      });
+    }
+
+    function closeCancelModal() {
+      document.getElementById('cancel-modal-backdrop').classList.remove('active');
+      document.getElementById('cancel-modal').classList.remove('active');
+    }
+
+    function updateStats() {
+      const placedCount = allOrders.filter(o => o.status === 'placed').length;
+      const inProgressCount = allOrders.filter(o => o.status === 'in_progress').length;
+      const readyCount = allOrders.filter(o => o.status === 'ready').length;
+      
+      // Calculate revenue from completed orders in history
+      const completedRevenue = (allHistory || [])
+        .filter(o => o.status === 'completed')
+        .reduce((sum, o) => sum + (o.total_amount || 0), 0);
+
+      console.log('updateStats:', {
+        placed: placedCount,
+        inProgress: inProgressCount,
+        ready: readyCount,
+        completedRevenue: completedRevenue,
+        historyCount: (allHistory || []).length
+      });
+
+      document.getElementById('stat-new-orders').textContent = placedCount;
+      document.getElementById('stat-in-progress').textContent = inProgressCount;
+      document.getElementById('stat-ready').textContent = readyCount;
+      document.getElementById('stat-revenue').textContent = `৳${completedRevenue.toFixed(0)}`;
+    }
+
+    function loadDailyReport() {
+      fetch('/api/reports/daily')
+        .then(res => res.json())
+        .then(data => {
+          if (data) {
+            document.getElementById('report-total-orders').textContent = data.total_orders || 0;
+            document.getElementById('report-total-revenue').textContent = `৳${(data.total_revenue || 0).toFixed(0)}`;
+            document.getElementById('report-dine-in').textContent = `${data.dine_in_orders || 0} (৳${(data.dine_in_revenue || 0).toFixed(0)})`;
+            document.getElementById('report-parcel').textContent = `${data.parcel_orders || 0} (৳${(data.parcel_revenue || 0).toFixed(0)})`;
+            document.getElementById('report-phone').textContent = `${data.phone_orders || 0} (৳${(data.phone_revenue || 0).toFixed(0)})`;
+            document.getElementById('report-cash').textContent = `৳${(data.cash_revenue || 0).toFixed(0)}`;
+            document.getElementById('report-card').textContent = `৳${(data.card_revenue || 0).toFixed(0)}`;
+            document.getElementById('report-ecash').textContent = `৳${(data.e_cash_received || 0).toFixed(0)}`;
+            
+            // Delivery service metrics
+            document.getElementById('report-foodpanda-orders').textContent = data.foodpanda_orders || 0;
+            document.getElementById('report-foodpanda-revenue').textContent = `৳${(data.foodpanda_revenue || 0).toFixed(0)}`;
+            document.getElementById('report-foodi-orders').textContent = data.foodi_orders || 0;
+            document.getElementById('report-foodi-revenue').textContent = `৳${(data.foodi_revenue || 0).toFixed(0)}`;
+            document.getElementById('report-walkin-orders').textContent = data.walkin_orders || 0;
+            document.getElementById('report-walkin-revenue').textContent = `৳${(data.walkin_revenue || 0).toFixed(0)}`;
+            
+            const totalOrders = data.total_orders || 1;
+            const avgValue = (data.total_revenue || 0) / totalOrders;
+            document.getElementById('report-avg-value').textContent = `৳${avgValue.toFixed(0)}`;
+            document.getElementById('report-discounts').textContent = `৳${(data.discount_total || 0).toFixed(0)}`;
+            document.getElementById('report-tax').textContent = `৳${(data.tax_collected || 0).toFixed(2)}`;
+          }
+        })
+        .catch(err => console.error('Error loading report:', err));
+    }
+
+    function populateItemSelect() {
+      const allItems = menuData.section1.categories
+        .concat(menuData.section2.categories)
+        .flatMap(cat => cat.items);
+
+      document.getElementById('form-item-select').innerHTML = '<option value="">Choose an item...</option>' + 
+        allItems.map(item => `<option value="${item.name}" data-price="${item.price || item.sizes[0].price}">${item.name}</option>`).join('');
+    }
+
+    function addItemToForm() {
+      const select = document.getElementById('form-item-select');
+      const itemName = select.value;
+      if (!itemName) return;
+
+      const price = parseFloat(select.options[select.selectedIndex].getAttribute('data-price'));
+      
+      const listItem = `
+        <div class="flex justify-between items-center bg-white p-2 rounded">
+          <span>${itemName}</span>
+          <button type="button" onclick="this.parentElement.remove()" class="text-red-500 font-bold">×</button>
+        </div>
+      `;
+
+      document.getElementById('form-items-list').innerHTML += listItem;
+      select.value = '';
+    }
+
+    function updateOrderTypeFields() {
+      const orderType = document.getElementById('form-order-type').value;
+      const tableField = document.getElementById('form-table-field');
+      const takeawayField = document.getElementById('form-takeaway-source-field');
+      
+      // Hide both fields first
+      tableField.classList.add('hidden');
+      takeawayField.classList.add('hidden');
+      
+      // Show appropriate field based on order type
+      if (orderType === 'dine_in') {
+        tableField.classList.remove('hidden');
+      } else if (orderType === 'parcel') {
+        takeawayField.classList.remove('hidden');
+      }
+    }
+
+    function handleNewOrder(e) {
+      e.preventDefault();
+
+      const orderType = document.getElementById('form-order-type').value;
+      const customerName = document.getElementById('form-customer-name').value;
+      const phone = document.getElementById('form-phone').value;
+      const paymentMethod = document.getElementById('form-payment-method').value;
+      const notes = document.getElementById('form-notes').value;
+      const tableNumber = orderType === 'dine_in' ? parseInt(document.getElementById('form-table-number').value) || null : null;
+      const takeawaySource = orderType === 'parcel' ? document.getElementById('form-takeaway-source').value : null;
+
+      if (!paymentMethod) {
+        alert('Please select a payment method');
+        return;
+      }
+
+      const items = Array.from(document.getElementById('form-items-list').querySelectorAll('div')).map(div => {
+        const text = div.textContent.trim();
+        const allItems = menuData.section1.categories
+          .concat(menuData.section2.categories)
+          .flatMap(cat => cat.items);
+        const item = allItems.find(i => i.name === text.replace('×', '').trim());
+        return {
+          name: item.name,
+          price: item.price || item.sizes[0].price,
+          quantity: 1
+        };
+      });
+
+      if (items.length === 0) {
+        alert('Please add at least one item');
+        return;
+      }
+
+      const subtotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      const tax = subtotal * 0.05;
+      const total = subtotal + tax;
+
+      const orderData = {
+        order_type: orderType,
+        customer_name: customerName,
+        phone_number: phone,
+        payment_method: paymentMethod,
+        items: items,
+        subtotal: subtotal,
+        tax_amount: tax,
+        total_amount: total,
+        notes: notes
+      };
+
+      // Add optional fields based on order type
+      if (tableNumber !== null) {
+        orderData.table_number = tableNumber;
+      }
+      if (takeawaySource !== null) {
+        orderData.takeaway_source = takeawaySource;
+      }
+
+      fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(orderData)
+      })
+      .then(res => res.json())
+      .then(data => {
+        alert(`Order #${data.order_number} created!`);
+        document.getElementById('new-order-form').reset();
+        document.getElementById('form-items-list').innerHTML = '';
+        updateOrderTypeFields();
+        switchTab('active');
+        loadOrders();
+      })
+      .catch(err => alert('Error: ' + err.message));
+    }
+
+    // ============ WiFi Ordering Functions ============
+
+    function initializeWiFiQR() {
+      fetch('/network-access')
+        .then(res => res.json())
+        .then(data => {
+          const urlDiv = document.getElementById('dashboard-qr');
+          
+          // Update URL displays
+          document.getElementById('url1').textContent = data.customer_url.split('//')[1];
+          document.getElementById('url2').textContent = '(or ' + data.phone_url.split('//')[1] + ')';
+          document.getElementById('url3').textContent = '(or ' + data.menu_url.split('//')[1] + ')';
+          
+          // Generate QR code (using Canvas-based approach)
+          urlDiv.innerHTML = '';
+          
+          // Use a data URL QR code (simple approach)
+          const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(data.customer_url)}&color=f97316&bgcolor=ffffff`;
+          const img = document.createElement('img');
+          img.src = qrUrl;
+          img.style.borderRadius = '8px';
+          img.alt = 'WiFi Order QR Code';
+          urlDiv.appendChild(img);
+        })
+        .catch(err => {
+          console.error('Error loading WiFi info:', err);
+          document.getElementById('url1').textContent = 'http://192.168.0.100:5000/customer';
+          document.getElementById('dashboard-qr').innerHTML = '<p style="color: #dc2626;">Could not generate QR Code</p>';
+        });
+    }
+
+    function showWiFiAccessPage() {
+      // Open the WiFi access page in a new popup/window
+      const wifiPage = '/wifi';
+      window.open(wifiPage, 'wifi-access', 'width=600,height=800,resizable=yes,scrollbars=yes');
+    }
+
+    function printQRCode() {
+      // Create printable QR code page
+      const printWindow = window.open('', 'print-qr', 'width=800,height=600');
+      const qrImg = document.querySelector('#dashboard-qr img');
+      
+      if (qrImg) {
+        printWindow.document.write(`
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <title>WiFi Order QR Code</title>
+            <style>
+              body { text-align: center; padding: 20px; font-family: Arial; }
+              .print-header { font-size: 24px; font-weight: bold; margin-bottom: 20px; }
+              .qr-container { margin: 30px 0; }
+              .instructions { text-align: left; margin-top: 30px; font-size: 14px; }
+              .instructions ol { margin-left: 20px; }
+              .wifi-name { font-weight: bold; font-size: 18px; margin: 10px 0; }
+            </style>
+          </head>
+          <body>
+            <div class="print-header">Order from Your Phone</div>
+            <div class="wifi-name">📡 Connect to WiFi First</div>
+            <p style="margin: 10px 0;">Then scan this QR code with your phone:</p>
+            <div class="qr-container">
+              <img src="${qrImg.src}" style="width: 400px; height: 400px; border: 3px solid #f97316; padding: 20px; background: white;">
+            </div>
+            <p style="margin-top: 20px;">Or visit: <strong id="manual-url">http://192.168.0.100:5000/customer</strong></p>
+            <div class="instructions">
+              <strong>Steps:</strong>
+              <ol>
+                <li>Connect to restaurant WiFi</li>
+                <li>Scan the QR code above</li>
+                <li>Browse menu and place your order</li>
+                <li>We'll notify you when ready</li>
+              </ol>
+            </div>
+          </body>
+          </html>
+        `);
+        printWindow.document.close();
+        setTimeout(() => printWindow.print(), 500);
+      } else {
+        alert('QR Code is still loading. Please wait a moment and try again.');
+      }
+    }
+
+    // Clean up on page unload
+    window.addEventListener('beforeunload', () => {
+      clearInterval(refreshInterval);
+    });
+
+    // ============ Monthly Revenue Chart Functions ============
+
+    let monthlyChart = null;
+
+    function loadMonthlyReport() {
+      fetch('/api/reports/monthly')
+        .then(res => res.json())
+        .then(data => {
+          if (data && data.daily_breakdown) {
+            document.getElementById('monthly-month').textContent = data.month || '-';
+            document.getElementById('monthly-revenue').textContent = `৳${(data.total_revenue || 0).toFixed(0)}`;
+            document.getElementById('monthly-orders').textContent = data.total_orders || 0;
+            
+            // Initialize chart
+            initMonthlyChart(data.daily_breakdown);
+          }
+        })
+        .catch(err => console.error('Error loading monthly report:', err));
+    }
+
+    function initMonthlyChart(dailyData) {
+      const ctx = document.getElementById('monthlyRevenueChart');
+      if (!ctx) return;
+
+      // Extract dates and revenues
+      const labels = dailyData.map(d => {
+        const date = new Date(d.date);
+        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      });
+      
+      const revenues = dailyData.map(d => d.revenue || 0);
+      const cumulativeRevenues = dailyData.map(d => d.cumulative_revenue || 0);
+      
+      // Destroy existing chart if it exists
+      if (monthlyChart) {
+        monthlyChart.destroy();
+      }
+
+      monthlyChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Daily Revenue',
+              data: revenues,
+              borderColor: '#3b82f6',
+              backgroundColor: 'rgba(59, 130, 246, 0.1)',
+              borderWidth: 2,
+              fill: true,
+              tension: 0.4,
+              pointRadius: 4,
+              pointBackgroundColor: '#3b82f6',
+              pointBorderColor: '#fff',
+              pointBorderWidth: 2,
+              yAxisID: 'y'
+            },
+            {
+              label: 'Cumulative Revenue',
+              data: cumulativeRevenues,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.1)',
+              borderWidth: 2,
+              fill: true,
+              tension: 0.4,
+              pointRadius: 3,
+              pointBackgroundColor: '#10b981',
+              pointBorderColor: '#fff',
+              pointBorderWidth: 1,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false
+          },
+          plugins: {
+            legend: {
+              display: true,
+              position: 'top',
+              labels: {
+                usePointStyle: true,
+                padding: 15,
+                font: { size: 12, weight: 'bold' }
+              }
+            },
+            tooltip: {
+              backgroundColor: 'rgba(0, 0, 0, 0.8)',
+              padding: 12,
+              titleFont: { size: 13, weight: 'bold' },
+              bodyFont: { size: 12 },
+              callbacks: {
+                label: function(context) {
+                  return context.dataset.label + ': ৳' + context.parsed.y.toFixed(0);
+                }
+              }
+            }
+          },
+          scales: {
+            y: {
+              type: 'linear',
+              display: true,
+              position: 'left',
+              title: {
+                display: true,
+                text: 'Daily Revenue (৳)',
+                font: { size: 12, weight: 'bold' }
+              },
+              ticks: {
+                callback: function(value) {
+                  return '৳' + value.toFixed(0);
+                }
+              }
+            },
+            y1: {
+              type: 'linear',
+              display: true,
+              position: 'right',
+              title: {
+                display: true,
+                text: 'Cumulative Revenue (৳)',
+                font: { size: 12, weight: 'bold' }
+              },
+              grid: {
+                drawOnChartArea: false
+              },
+              ticks: {
+                callback: function(value) {
+                  return '৳' + value.toFixed(0);
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // ============ CSV Download Functions ============
+
+    function generateTodayCSV() {
+      const today = new Date().toISOString().split('T')[0];
+      downloadCSV(today);
+    }
+
+    function downloadCSV(dateStr = null) {
+      if (!dateStr) {
+        dateStr = document.getElementById('csv-date-input').value;
+      }
+
+      if (!dateStr) {
+        alert('Please select a date');
+        return;
+      }
+
+      const downloadUrl = `/api/csv/download/${dateStr}`;
+      
+      // Create a temporary link and click it to download
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = `daily_history_${dateStr}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      console.log(`Downloaded CSV for ${dateStr}`);
+    }
+
+    function loadCSVFilesList() {
+      fetch('/api/csv/list')
+        .then(res => res.json())
+        .then(data => {
+          const listDiv = document.getElementById('csv-files-list');
+          
+          if (!data.csv_files || data.csv_files.length === 0) {
+            listDiv.innerHTML = '<p class="text-sm text-gray-600 italic">No CSV files available yet</p>';
+            return;
+          }
+
+          let html = '<div class="space-y-2"><p class="text-sm font-semibold mb-3">Available Files:</p>';
+          data.csv_files.forEach(file => {
+            const sizeMB = (file.size / 1024).toFixed(2);
+            html += `
+              <div class="flex justify-between items-center bg-gray-50 p-3 rounded border">
+                <div>
+                  <p class="font-semibold text-sm">${file.date}</p>
+                  <p class="text-xs text-gray-600">${sizeMB} KB</p>
+                </div>
+                <a href="${file.download_url}" download class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600 text-sm font-bold">
+                  📥 Download
+                </a>
+              </div>
+            `;
+          });
+          html += '</div>';
+          listDiv.innerHTML = html;
+        })
+        .catch(err => {
+          console.error('Error loading CSV files:', err);
+          document.getElementById('csv-files-list').innerHTML = '<p class="text-sm text-red-600">Error loading files</p>';
+        });
+    }
+
+    // Initialize CSV list on page load
+    document.addEventListener('DOMContentLoaded', () => {
+      loadCSVFilesList();
+    });
+  </script>
+</body>
+</html>

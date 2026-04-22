@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RestaurantOS - Cart & Checkout</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet" />
+  <style>
+    .cart-item { transition: all 0.2s; }
+    .section-radio { appearance: none; cursor: pointer; }
+    button { pointer-events: auto !important; }
+    .order-summary { z-index: 1; }
+    #place-order-btn { position: relative; z-index: 10; }
+  </style>
+</head>
+<body class="bg-gray-50">
+  <div class="w-full">
+    <!-- Header -->
+    <div class="bg-white shadow-md p-4 mb-8">
+      <div class="max-w-4xl mx-auto">
+        <h1 class="text-2xl font-bold text-orange-600">Shopping Cart</h1>
+        <p class="text-gray-600">Review your order and proceed to checkout</p>
+      </div>
+    </div>
+
+    <div class="max-w-4xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-3 gap-8 pb-16">
+      <!-- Cart Items -->
+      <div class="lg:col-span-2">
+        <div class="bg-white rounded-lg shadow-lg p-6">
+          <h2 class="text-xl font-bold mb-6 pb-4 border-b-2">Your Items</h2>
+          
+          <div id="cart-items-container" class="space-y-4 mb-6">
+            <!-- Items loaded here -->
+          </div>
+
+          <div id="empty-cart" class="text-center py-12">
+            <p class="text-2xl text-gray-400 mb-4">🛒</p>
+            <p class="text-gray-600 mb-4">Your cart is empty</p>
+            <a href="/" class="text-orange-600 hover:underline font-semibold">Continue Shopping</a>
+          </div>
+
+          <!-- Add More Items Button -->
+          <div id="continue-shopping" class="hidden border-t pt-4">
+            <a href="/" class="text-orange-600 hover:text-orange-700 font-semibold">← Continue Shopping</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Order Summary & Checkout -->
+      <div class="lg:col-span-1">
+        <div class="bg-white rounded-lg shadow-lg p-6 sticky top-4 order-summary">
+          <h3 class="text-lg font-bold mb-6 pb-4 border-b-2">Order Summary</h3>
+
+          <!-- Order Type Selection -->
+          <div class="mb-6">
+            <label class="block text-sm font-semibold mb-3">Order Type</label>
+            <div class="space-y-2">
+              <label class="flex items-center gap-3 p-3 border-2 border-orange-500 rounded-lg cursor-pointer">
+                <input type="radio" name="order-type" value="dine_in" checked onchange="updateOrderType()">
+                <div>
+                  <div class="font-semibold">🍽️ Dine-In</div>
+                  <div class="text-xs text-gray-600">Eat here</div>
+                </div>
+              </label>
+              <label class="flex items-center gap-3 p-3 border-2 border-gray-200 rounded-lg cursor-pointer hover:border-orange-200">
+                <input type="radio" name="order-type" value="parcel" onchange="updateOrderType()">
+                <div>
+                  <div class="font-semibold">📦 Takeaway</div>
+                  <div class="text-xs text-gray-600">Collection at counter</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Table Number (for dine-in) -->
+          <div id="table-number-section" class="mb-6">
+            <label class="block text-sm font-semibold mb-2">Table Number</label>
+            <input type="number" id="table-number" min="1" max="99" class="w-full border-2 border-gray-300 rounded-lg px-3 py-2 font-semibold text-xl" placeholder="Enter table #">
+          </div>
+
+          <!-- Parcel Note -->
+          <div id="parcel-note" class="hidden mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg text-sm">
+            📋 <strong>Your order will be ready at the parcel counter.</strong>
+          </div>
+
+          <!-- Totals -->
+          <div class="space-y-2 text-sm mb-6 pb-6 border-b">
+            <div class="flex justify-between">
+              <span class="text-gray-600">Subtotal</span>
+              <span id="subtotal">₳0</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-600">Tax (5%)</span>
+              <span id="tax-amount">₳0</span>
+            </div>
+            <div class="text-lg font-bold flex justify-between text-orange-600">
+              <span>Total</span>
+              <span id="total-amount">₳0</span>
+            </div>
+          </div>
+
+          <!-- Payment Method -->
+          <div class="mb-6">
+            <label class="block text-sm font-semibold mb-3">Payment Method</label>
+            <select id="payment-method" class="w-full border-2 border-gray-300 rounded-lg px-3 py-2 font-semibold">
+              <option value="">Select payment method...</option>
+              <option value="cash">💵 Cash</option>
+              <option value="card">💳 Card</option>
+              <option value="bkash">📱 bKash</option>
+              <option value="nagad">📱 Nagad</option>
+            </select>
+          </div>
+
+          <!-- Special Instructions -->
+          <div class="mb-6">
+            <label class="block text-sm font-semibold mb-2">Special Instructions</label>
+            <textarea id="special-instructions" class="w-full border-2 border-gray-300 rounded-lg px-3 py-2 text-sm" rows="2" placeholder="Any special requests..."></textarea>
+          </div>
+
+          <!-- Action Buttons -->
+          <div style="display: flex; gap: 8px;">
+            <button id="place-order-btn" onclick="placeOrder(); return false;" style="flex: 1; background-color: #d97706; color: white; font-weight: bold; padding: 12px 16px; border-radius: 8px; cursor: pointer; pointer-events: auto; border: none; font-size: 14px; z-index: 50; position: relative;">
+              Place Order
+            </button>
+            <button onclick="window.location.href='/'; return false;" style="flex: 1; background-color: #d1d5db; color: #1f2937; font-weight: bold; padding: 12px 16px; border-radius: 8px; cursor: pointer; pointer-events: auto; border: none; font-size: 14px;">
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Indicator -->
+  <div id="loading-overlay" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg p-8 text-center">
+      <div class="animate-spin">⏳</div>
+      <p class="mt-4 font-semibold">Placing order...</p>
+    </div>
+  </div>
+
+  <script src="/public/js/menu.js"></script>
+  <script>
+    let cart = JSON.parse(localStorage.getItem('cart')) || [];
+    let orderType = 'dine_in';
+
+    // Initialize on page load
+    document.addEventListener('DOMContentLoaded', function() {
+      renderCart();
+      calculateTotals();
+    });
+
+    function renderCart() {
+      const container = document.getElementById('cart-items-container');
+      const emptyCart = document.getElementById('empty-cart');
+      const continueShopping = document.getElementById('continue-shopping');
+
+      if (cart.length === 0) {
+        container.innerHTML = '';
+        emptyCart.classList.remove('hidden');
+        continueShopping.classList.add('hidden');
+        document.getElementById('place-order-btn').disabled = true;
+        return;
+      }
+
+      emptyCart.classList.add('hidden');
+      continueShopping.classList.remove('hidden');
+      document.getElementById('place-order-btn').disabled = false;
+
+      container.innerHTML = cart.map((item, index) => `
+        <div class="cart-item border-2 border-gray-200 rounded-lg p-4 bg-gray-50">
+          <div class="flex justify-between items-start mb-2">
+            <div class="flex-1">
+              <h4 class="font-bold text-gray-800">${item.name}</h4>
+              ${item.size ? `<p class="text-sm text-gray-600">Size: ${item.size}</p>` : ''}
+              ${item.notes ? `<p class="text-sm text-orange-600 italic">Note: ${item.notes}</p>` : ''}
+            </div>
+            <button onclick="removeFromCart(${index})" class="text-red-500 hover:text-red-700 font-bold text-lg">✕</button>
+          </div>
+          <div class="flex justify-between items-center">
+            <div class="flex items-center gap-2">
+              <button onclick="updateQuantity(${index}, -1)" class="bg-gray-300 px-2 py-1 rounded">−</button>
+              <span class="px-3 py-1 bg-white rounded font-semibold">${item.quantity}</span>
+              <button onclick="updateQuantity(${index}, 1)" class="bg-gray-300 px-2 py-1 rounded">+</button>
+            </div>
+            <span class="font-bold text-orange-600">৳${item.subtotal.toFixed(0)}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateQuantity(index, change) {
+      if (cart[index].quantity + change > 0) {
+        cart[index].quantity += change;
+        cart[index].subtotal = cart[index].quantity * cart[index].price;
+      } else {
+        removeFromCart(index);
+        return;
+      }
+      localStorage.setItem('cart', JSON.stringify(cart));
+      renderCart();
+      calculateTotals();
+    }
+
+    function removeFromCart(index) {
+      cart.splice(index, 1);
+      localStorage.setItem('cart', JSON.stringify(cart));
+      renderCart();
+      calculateTotals();
+    }
+
+    function calculateTotals() {
+      const subtotal = cart.reduce((sum, item) => sum + item.subtotal, 0);
+      const tax = subtotal * 0.05;
+      const total = subtotal + tax;
+
+      document.getElementById('subtotal').textContent = `৳${subtotal.toFixed(0)}`;
+      document.getElementById('tax-amount').textContent = `৳${tax.toFixed(2)}`;
+      document.getElementById('total-amount').textContent = `৳${total.toFixed(0)}`;
+    }
+
+    function updateOrderType() {
+      const selected = document.querySelector('input[name="order-type"]:checked').value;
+      orderType = selected;
+
+      const tableSection = document.getElementById('table-number-section');
+      const parcelNote = document.getElementById('parcel-note');
+
+      if (selected === 'dine_in') {
+        tableSection.classList.remove('hidden');
+        parcelNote.classList.add('hidden');
+      } else {
+        tableSection.classList.add('hidden');
+        parcelNote.classList.remove('hidden');
+      }
+    }
+
+    function placeOrder() {
+      // Validation
+      if (cart.length === 0) {
+        alert('Please add items to cart');
+        return;
+      }
+
+      if (!document.getElementById('payment-method').value) {
+        alert('Please select a payment method');
+        return;
+      }
+
+      if (orderType === 'dine_in' && !document.getElementById('table-number').value) {
+        alert('Please enter a table number');
+        return;
+      }
+
+      // Show loading
+      document.getElementById('loading-overlay').classList.remove('hidden');
+
+      const subtotal = parseFloat(document.getElementById('subtotal').textContent.replace('৳', ''));
+      const tax = parseFloat(document.getElementById('tax-amount').textContent.replace('৳', ''));
+      const total = parseFloat(document.getElementById('total-amount').textContent.replace('৳', ''));
+
+      const orderData = {
+        order_type: orderType,
+        table_number: orderType === 'dine_in' ? document.getElementById('table-number').value : null,
+        items: cart,
+        subtotal: subtotal,
+        tax_amount: tax,
+        total_amount: total,
+        notes: document.getElementById('special-instructions').value
+      };
+
+      // Send to server
+      fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(orderData)
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.order_id) {
+          // Record payment
+          return fetch('/api/payments', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              order_id: data.order_id,
+              payment_method: document.getElementById('payment-method').value,
+              amount: total
+            })
+          })
+          .then(res => res.json())
+          .then(() => data);
+        }
+        throw new Error(data.error);
+      })
+      .then(data => {
+        // Clear cart and redirect
+        localStorage.removeItem('cart');
+        window.location.href = `/order_success.html?order_id=${data.order_id}&order_number=${data.order_number}`;
+      })
+      .catch(error => {
+        document.getElementById('loading-overlay').classList.add('hidden');
+        alert('Error placing order: ' + error.message);
+      });
+    }
+  </script>
+</body>
+</html>
